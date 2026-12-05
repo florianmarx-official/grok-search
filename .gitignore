@@ -1,0 +1,20 @@
+# Secrets & Build
+.env
+*.keystore
+*.jks
+*.p12
+*.pem
+key.properties
+keystore.properties
+local.properties
+google-services.json
+*credentials*.json
+play-service-account.json
+node_modules/
+build/
+dist/
+.gradle/
+.idea/
+__pycache__/
+venv/
+*.log

@@ -1,0 +1,2182 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grok - Suche</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Leaflet for Grok Maps -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Roboto:wght@400;500&amp;display=swap');
+    
+    :root {
+      --google-blue: #4285f4;
+    }
+    
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    
+    .google-font {
+      font-family: 'Roboto', Arial, sans-serif;
+    }
+
+    .grok-logo {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-weight: 700;
+      letter-spacing: -3.5px;
+      font-size: 92px;
+      line-height: 1;
+      background: linear-gradient(90deg, #000000 0%, #333333 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      user-select: none;
+    }
+
+    .search-input {
+      font-size: 16px;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .search-bar {
+      box-shadow: 0 1px 6px rgba(32, 33, 36, 0.28);
+      transition: box-shadow 0.2s;
+    }
+    
+    .search-bar:hover, .search-bar:focus-within {
+      box-shadow: 0 1px 6px rgba(32, 33, 36, 0.35);
+    }
+
+    .grok-button {
+      background-color: #f8f9fa;
+      border: 1px solid #f8f9fa;
+      color: #3c4043;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 0 16px;
+      height: 36px;
+      min-width: 120px;
+      border-radius: 4px;
+      transition: all 0.1s;
+    }
+    
+    .grok-button:hover {
+      box-shadow: 0 1px 1px rgba(0,0,0,0.1);
+      border: 1px solid #dadce0;
+    }
+
+    .result-title {
+      color: #1a0dab;
+      font-size: 20px;
+      line-height: 1.3;
+      font-weight: 400;
+    }
+    
+    .result-title:hover {
+      text-decoration: underline;
+    }
+
+    .result-url {
+      color: #006621;
+      font-size: 14px;
+      line-height: 1.3;
+    }
+
+    .result-snippet {
+      color: #4d5156;
+      font-size: 14px;
+      line-height: 1.58;
+    }
+
+    .nav-link {
+      color: #70757a;
+      font-size: 13px;
+    }
+
+    .nav-link:hover {
+      text-decoration: underline;
+    }
+
+    .grok-answer {
+      border: 1px solid #dadce0;
+      background: #fff;
+      border-radius: 8px;
+    }
+
+    .section-header {
+      color: #70757a;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .mock-result {
+      max-width: 652px;
+    }
+
+    .topbar {
+      border-bottom: 1px solid #ebebeb;
+    }
+
+    .grok-accent {
+      color: #0a66c2;
+    }
+
+    /* Autocomplete */
+    .autocomplete-list {
+      position: absolute;
+      background: white;
+      border: 1px solid #dfe1e5;
+      border-radius: 0 0 24px 24px;
+      box-shadow: 0 4px 6px rgba(32, 33, 36, 0.15);
+      z-index: 100;
+      max-height: 280px;
+      overflow-y: auto;
+      width: 100%;
+      margin-top: -1px;
+    }
+    .autocomplete-item {
+      padding: 8px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+    }
+    .autocomplete-item:hover {
+      background-color: #f8f9fa;
+    }
+    .autocomplete-item .icon {
+      color: #9aa0a6;
+      width: 18px;
+    }
+
+    .suggestion-chip {
+      display: inline-flex;
+      align-items: center;
+      background: #f8f9fa;
+      border: 1px solid #dadce0;
+      padding: 6px 12px;
+      border-radius: 18px;
+      font-size: 13px;
+      cursor: pointer;
+      margin: 3px;
+    }
+    .suggestion-chip:hover {
+      border-color: #c6c6c6;
+      background: #f1f3f4;
+    }
+
+    .people-also-ask .question {
+      border-bottom: 1px solid #dfe1e5;
+      padding: 12px 0;
+      cursor: pointer;
+    }
+    .people-also-ask .question:hover {
+      background: #f8f9fa;
+    }
+    .paa-answer {
+      padding: 12px 0 16px;
+      color: #4d5156;
+      font-size: 14px;
+      display: none;
+    }
+    .paa-answer.open {
+      display: block;
+    }
+
+    /* Knowledge panel */
+    .knowledge-panel {
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      padding: 16px;
+      background: #fff;
+      font-size: 14px;
+    }
+
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 6px;
+    }
+
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .video-result {
+      display: flex;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .video-result .thumb {
+      position: relative;
+      flex-shrink: 0;
+      width: 120px;
+      height: 68px;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid #dfe1e5;
+    }
+
+    .video-result .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .video-result .thumb .duration {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      background: rgba(0,0,0,0.85);
+      color: white;
+      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 2px;
+    }
+
+    .video-result .thumb .play-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      color: white;
+      background: rgba(0,0,0,0.3);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .video-result:hover .thumb .play-overlay {
+      opacity: 1;
+    }
+
+    .video-result .meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .video-result .title {
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.3;
+      margin-bottom: 4px;
+    }
+
+    .video-result .channel,
+    .video-result .stats {
+      font-size: 12px;
+      color: #70757a;
+      line-height: 1.3;
+    }
+
+    .map-layer-btn {
+      padding: 4px 12px;
+      border: none;
+      background: #f8f9fa;
+      cursor: pointer;
+      font-size: 12px;
+      border-right: 1px solid #dadce0;
+    }
+    .map-layer-btn:last-child {
+      border-right: none;
+    }
+    .map-layer-btn.active {
+      background: #1a73e8;
+      color: white;
+    }
+    .image-grid img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid #dfe1e5;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 8px;
+      font-size: 13px;
+    }
+    .filter-btn {
+      padding: 4px 12px;
+      border-radius: 16px;
+      border: 1px solid #dadce0;
+      background: white;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: #e8f0fe;
+      border-color: #1a73e8;
+      color: #1a73e8;
+    }
+  </style>
+</head>
+<body class="bg-white text-[#202124]">
+  <!-- HOME PAGE -->
+  <div id="home-page" class="min-h-screen flex flex-col">
+    <!-- Top Navigation -->
+    <div class="flex justify-end items-center px-4 py-3 text-sm">
+      <div class="flex items-center gap-x-4">
+        <span onclick="goToHomeMode('images')" style="position:relative; z-index:100; pointer-events:auto;" class="text-sm text-[#70757a] hover:text-[#1a73e8] px-3 py-1.5 cursor-pointer rounded hover:bg-[#f1f3f4]" title="Zu Bilder-Suche wechseln">Bilder</span>
+        <span onclick="goToHomeMode('videos')" style="position:relative; z-index:100; pointer-events:auto;" class="text-sm text-[#70757a] hover:text-[#1a73e8] px-3 py-1.5 cursor-pointer rounded hover:bg-[#f1f3f4]" title="Zu Videos-Suche wechseln">Videos</span>
+        <span onclick="goToHomeMode('news')" style="position:relative; z-index:100; pointer-events:auto;" class="text-sm text-[#70757a] hover:text-[#1a73e8] px-3 py-1.5 cursor-pointer rounded hover:bg-[#f1f3f4]" title="Zu News-Suche wechseln">News</span>
+        <span onclick="goToHomeMode('maps')" style="position:relative; z-index:100; pointer-events:auto;" class="text-sm text-[#70757a] hover:text-[#1a73e8] px-3 py-1.5 cursor-pointer rounded hover:bg-[#f1f3f4]" title="Zu Maps wechseln">Maps</span>
+        
+        <div class="flex items-center gap-x-1 ml-1">
+          <button onclick="showAppsMenu()" 
+                  class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 text-[#5f6368]">
+            <i class="fas fa-th text-lg"></i>
+          </button>
+          
+          <div class="w-8 h-8 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-full flex items-center justify-center text-white text-xs font-semibold cursor-pointer"
+               onclick="showAccountMenu()">
+            GM
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col items-center justify-center px-4 -mt-12">
+      <!-- Logo -->
+      <div class="mb-7 flex flex-col items-center">
+        <div class="flex items-baseline">
+          <span class="grok-logo text-[86px] md:text-[96px]">Grok</span>
+        </div>
+        <div class="flex items-center -mt-2">
+          <span class="text-sm tracking-[1.5px] font-medium text-[#70757a]">von xAI</span>
+        </div>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="w-full max-w-[582px] px-4 relative" id="home-search-container">
+        <form id="home-search-form" onsubmit="handleHomeSearch(event)">
+          <div class="search-bar flex items-center bg-white border border-[#dfe1e5] rounded-full px-5 h-[46px] hover:shadow-md focus-within:shadow-md">
+            <!-- Search Icon -->
+            <div class="text-[#9aa0a6] mr-3">
+              <i class="fas fa-search text-lg"></i>
+            </div>
+            
+            <!-- Input -->
+            <input 
+              id="home-search-input"
+              type="text" 
+              class="search-input flex-1 outline-none bg-transparent text-[16px] placeholder:text-[#9aa0a6]"
+              placeholder="Suche mit Grok oder gib eine URL ein"
+              autocomplete="off"
+              autofocus
+              oninput="handleAutocomplete(this, 'home-suggestions')"
+            >
+            
+            <!-- Right icons -->
+            <div class="flex items-center gap-x-3.5 text-[#70757a]">
+              <button type="button" onclick="startVoiceSearch('home-search-input')" class="hover:text-[#4285f4] transition-colors" title="Sprachsuche">
+                <i class="fas fa-microphone text-lg"></i>
+              </button>
+              <button type="button" onclick="startImageSearch()" class="hover:text-[#4285f4] transition-colors" title="Bildsuche mit Grok">
+                <i class="fas fa-camera text-lg"></i>
+              </button>
+            </div>
+          </div>
+        </form>
+        <!-- Autocomplete dropdown -->
+        <div id="home-suggestions" class="autocomplete-list hidden shadow-xl"></div>
+      </div>
+
+      <!-- Buttons -->
+      <div class="mt-7 flex gap-x-3">
+        <button 
+          type="button"
+          onclick="performSearchFromHome()"
+          class="grok-button text-sm">
+          Grok suchen
+        </button>
+        <button 
+          type="button"
+          onclick="feelingLucky()"
+          class="grok-button text-sm">
+          Auf gut Glück
+        </button>
+      </div>
+
+      <!-- Quick suggestions -->
+      <div class="mt-8 flex flex-wrap justify-center gap-2 max-w-[600px] px-4">
+        <div onclick="quickSearch('Wie funktioniert künstliche Intelligenz?')" 
+             class="cursor-pointer text-sm px-4 py-1.5 bg-[#f8f9fa] hover:bg-[#f1f3f4] border border-transparent rounded-full text-[#3c4043]">
+          Wie funktioniert KI?
+        </div>
+        <div onclick="quickSearch('Aktuelle Nachrichten zu SpaceX')" 
+             class="cursor-pointer text-sm px-4 py-1.5 bg-[#f8f9fa] hover:bg-[#f1f3f4] border border-transparent rounded-full text-[#3c4043]">
+          SpaceX News
+        </div>
+        <div onclick="quickSearch('Wer ist Elon Musk?')" 
+             class="cursor-pointer text-sm px-4 py-1.5 bg-[#f8f9fa] hover:bg-[#f1f3f4] border border-transparent rounded-full text-[#3c4043]">
+          Wer ist Elon Musk?
+        </div>
+        <div onclick="quickSearch('Beste Programmiersprachen 2026')" 
+             class="cursor-pointer text-sm px-4 py-1.5 bg-[#f8f9fa] hover:bg-[#f1f3f4] border border-transparent rounded-full text-[#3c4043]">
+          Programmiersprachen 2026
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="text-xs text-[#70757a]">
+      <div class="border-t border-[#dadce0] px-8 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-y-1 text-center md:text-left">
+        <div class="flex flex-wrap justify-center md:justify-start gap-x-5">
+          <a href="#" class="hover:underline">Werbung</a>
+          <a href="#" class="hover:underline">Unternehmen</a>
+          <a href="#" class="hover:underline">Wie funktioniert Grok?</a>
+        </div>
+        <div class="flex flex-wrap justify-center md:justify-end gap-x-5">
+          <a href="#" class="hover:underline">Datenschutz</a>
+          <a href="#" class="hover:underline">Nutzungsbedingungen</a>
+          <a href="#" class="hover:underline">Einstellungen</a>
+          <span class="hidden md:inline">•</span>
+          <span class="text-[11px]">Grok wird von xAI betrieben</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS PAGE -->
+  <div id="results-page" class="hidden min-h-screen bg-white">
+    <!-- Top Search Bar -->
+    <div class="topbar bg-white sticky top-0 z-50">
+      <div class="max-w-[1200px] mx-auto px-4 py-3 flex items-center gap-x-5">
+        <!-- Small Logo -->
+        <div onclick="goHome()" class="flex items-center cursor-pointer select-none flex-shrink-0">
+          <span class="text-3xl font-bold tracking-[-1.5px] text-black">Grok</span>
+          <span class="ml-0.5 text-[10px] font-medium text-[#70757a] tracking-widest">xAI</span>
+        </div>
+
+        <!-- Search Bar (compact) -->
+        <div class="flex-1 max-w-[640px] relative" id="results-search-container">
+          <form id="results-search-form" onsubmit="handleResultsSearch(event)">
+            <div class="search-bar flex items-center bg-white border border-[#dfe1e5] rounded-full px-4 h-10 hover:shadow-sm focus-within:shadow-sm">
+              <div class="text-[#9aa0a6] mr-3">
+                <i class="fas fa-search"></i>
+              </div>
+              <input 
+                id="results-search-input"
+                type="text" 
+                class="search-input flex-1 outline-none bg-transparent text-[15px]"
+                autocomplete="off"
+                oninput="handleAutocomplete(this, 'results-suggestions')"
+              >
+              <div class="flex items-center gap-x-2.5 text-[#70757a] pl-1">
+                <button type="button" class="hover:text-[#4285f4]" onclick="clearResultsSearch()"><i class="fas fa-times"></i></button>
+                <div class="h-4 w-px bg-[#dfe1e5]"></div>
+                <button type="button" onclick="startVoiceSearch('results-search-input')" class="hover:text-[#4285f4]" title="Sprachsuche"><i class="fas fa-microphone"></i></button>
+                <button type="button" onclick="startImageSearch()" class="hover:text-[#4285f4]" title="Bildsuche"><i class="fas fa-camera"></i></button>
+              </div>
+            </div>
+          </form>
+          <!-- Autocomplete -->
+          <div id="results-suggestions" class="autocomplete-list hidden"></div>
+        </div>
+
+        <div class="flex items-center gap-x-1 flex-shrink-0">
+          <button class="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 text-[#5f6368]">
+            <i class="fas fa-th"></i>
+          </button>
+          <div class="w-8 h-8 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-full flex items-center justify-center text-white text-xs font-semibold cursor-pointer">GM</div>
+        </div>
+      </div>
+
+      <!-- Result type tabs -->
+      <div class="max-w-[1200px] mx-auto px-4">
+        <div class="flex items-center border-b border-[#ebebeb] text-sm -mb-px">
+          <div data-tab="all" class="tab-button active flex items-center gap-x-2 px-3 py-3 text-[#1a73e8] border-b-2 border-[#1a73e8] font-medium cursor-pointer">
+            <i class="fas fa-globe mr-1 text-xs"></i>
+            <span>Alle</span>
+          </div>
+          <div data-tab="images" class="tab-button flex items-center gap-x-2 px-3 py-3 text-[#70757a] hover:text-[#1a73e8] cursor-pointer">
+            <i class="far fa-image mr-1 text-xs"></i>
+            <span>Bilder</span>
+          </div>
+          <div data-tab="news" class="tab-button flex items-center gap-x-2 px-3 py-3 text-[#70757a] hover:text-[#1a73e8] cursor-pointer">
+            <i class="far fa-newspaper mr-1 text-xs"></i>
+            <span>News</span>
+          </div>
+          <div data-tab="videos" class="tab-button flex items-center gap-x-2 px-3 py-3 text-[#70757a] hover:text-[#1a73e8] cursor-pointer">
+            <i class="fas fa-video mr-1 text-xs"></i>
+            <span>Videos</span>
+          </div>
+          <div data-tab="maps" class="tab-button flex items-center gap-x-2 px-3 py-3 text-[#70757a] hover:text-[#1a73e8] cursor-pointer">
+            <i class="fas fa-map-marked mr-1 text-xs"></i>
+            <span>Maps</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STANDARD RESULTS (Alle) -->
+    <div id="standard-results" class="max-w-[1200px] mx-auto px-4 pt-3 pb-10">
+      <!-- Stats + Tools -->
+      <div class="flex items-center justify-between mb-1">
+        <div id="results-stats" class="text-[#70757a] text-sm pl-0.5"></div>
+        
+        <!-- Tools / Filters (Google style) -->
+        <div class="hidden md:flex items-center gap-1 text-sm">
+          <button onclick="showToolsMenu(this)" class="filter-btn text-[#70757a] flex items-center gap-1 text-xs px-3 py-1">
+            <i class="fas fa-sliders-h mr-1"></i> Tools
+          </button>
+        </div>
+      </div>
+
+      <div id="active-filters" class="filter-bar text-xs mb-2"></div>
+
+      <!-- Main + Sidebar -->
+      <div class="flex gap-8">
+        <!-- Main column (results) -->
+        <div class="flex-1 max-w-[652px]">
+          <!-- Grok Answer Box (like AI Overview / Featured) -->
+          <div id="grok-answer-box" class="grok-answer p-5 mb-6">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-x-2">
+                <div class="flex items-center">
+                  <span class="font-semibold text-base">Grok</span>
+                  <span class="ml-1.5 text-xs px-1.5 py-0.5 bg-gradient-to-r from-black to-[#222] text-white rounded font-medium">xAI</span>
+                </div>
+                <span class="text-xs text-[#70757a]">• KI-gestützte Antwort</span>
+              </div>
+
+              <button onclick="toggleLiveGrok()" id="live-grok-btn"
+                      class="text-[10px] px-2.5 py-px rounded border border-[#dadce0] hover:bg-[#f8f9fa] flex items-center gap-x-1 text-[#3c4043]">
+                <i class="fas fa-bolt text-[10px]"></i>
+                <span id="live-grok-label">Live Grok</span>
+              </button>
+            </div>
+            
+            <div id="grok-answer-text" class="text-[15px] leading-relaxed text-[#202124]"></div>
+            
+            <div class="mt-3 pt-3 border-t flex items-center justify-between text-xs">
+              <button onclick="askGrokMore()" 
+                      class="flex items-center gap-x-1 text-[#1a73e8] hover:underline font-medium">
+                <i class="fas fa-comments text-sm"></i>
+                <span>Mit Grok weiter chatten</span>
+              </button>
+              <span id="answer-mode-label" class="text-[#70757a]">Simulierte Antwort (Demo)</span>
+            </div>
+          </div>
+
+          <!-- People Also Ask -->
+          <div id="people-also-ask" class="mb-6 hidden">
+            <div class="font-medium text-base mb-1 text-[#202124]">Nutzer fragen auch</div>
+            <div id="paa-list" class="people-also-ask text-sm"></div>
+          </div>
+
+          <!-- Web Results -->
+          <div>
+            <div class="section-header mb-1 pl-0.5">Web-Ergebnisse</div>
+            <div id="results-list" class="space-y-[22px]"></div>
+          </div>
+
+          <!-- Related searches -->
+          <div id="related-searches" class="mt-8 hidden">
+            <div class="text-[#70757a] text-sm mb-2">Ähnliche Suchanfragen</div>
+            <div id="related-list" class="flex flex-wrap"></div>
+          </div>
+
+          <!-- Pagination -->
+          <div class="mt-8 flex items-center gap-x-1 text-sm">
+            <div class="px-3 py-1.5 text-[#1a73e8] font-medium">1</div>
+            <div onclick="loadMoreResults()" class="px-3 py-1.5 text-[#1a73e8] hover:underline cursor-pointer">2</div>
+            <div onclick="loadMoreResults()" class="px-3 py-1.5 text-[#1a73e8] hover:underline cursor-pointer">3</div>
+            <div onclick="loadMoreResults()" class="px-3 py-1.5 text-[#1a73e8] hover:underline cursor-pointer">Nächste ›</div>
+          </div>
+        </div>
+
+        <!-- Sidebar Knowledge Panel (Google style) -->
+        <div class="w-[300px] hidden lg:block flex-shrink-0" id="knowledge-panel-container">
+          <div id="knowledge-panel" class="knowledge-panel"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dedicated views for other tabs (so we never destroy the standard DOM) -->
+    <div id="images-view" class="hidden max-w-[1200px] mx-auto px-4 pb-10"></div>
+
+    <div id="news-view" class="hidden max-w-[1200px] mx-auto px-4 pb-10"></div>
+
+    <div id="videos-view" class="hidden max-w-[1200px] mx-auto px-4 pb-10"></div>
+
+    <!-- Grok Maps View (dedicated) -->
+    <div id="maps-view" class="hidden max-w-[1200px] mx-auto px-4 pb-10">
+      <div class="flex gap-4">
+        <!-- Interactive Map -->
+        <div class="flex-1">
+          <div id="map" class="w-full h-[540px] rounded-2xl border border-[#dadce0] shadow-sm overflow-hidden"></div>
+          <div class="mt-2 flex items-center justify-between text-xs text-[#70757a]">
+            <span>Interaktive Karte • OpenStreetMap + Leaflet</span>
+            <button onclick="simulateStreetView()" class="text-[#1a73e8] hover:underline flex items-center gap-1">
+              <i class="fas fa-street-view"></i> <span>Street View</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Places results -->
+        <div class="w-80 flex-shrink-0">
+          <div class="border border-[#dadce0] rounded-xl bg-white p-3 h-[540px] overflow-auto">
+            <div class="font-medium text-sm mb-2 flex items-center">
+              <span>Ergebnisse</span>
+            </div>
+            <div id="map-results" class="space-y-1 text-sm"></div>
+          </div>
+        </div>
+      </div>
+      <div class="text-[11px] text-[#70757a] mt-2">Karte / Satellit • Klicke auf Karte für Marker • Nutze die Route-Funktion für Navigation (Demo)</div>
+    </div>
+
+    <!-- Bottom bar -->
+    <div class="border-t text-xs text-[#70757a] py-4 px-6 text-center mt-auto">
+      <span>Grok Search • Powered by xAI • </span>
+      <span onclick="goHome()" class="cursor-pointer hover:underline">Zurück zur Startseite</span>
+    </div>
+  </div>
+
+  <!-- Result Click Modal -->
+  <div id="result-modal" onclick="if (event.target.id === 'result-modal') hideModal()" class="hidden fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
+    <div onclick="event.stopImmediatePropagation()" class="bg-white rounded-xl shadow-xl max-w-2xl w-full overflow-hidden">
+      <div class="px-5 py-4 border-b flex items-center justify-between">
+        <div class="font-semibold text-lg" id="modal-title"></div>
+        <button onclick="hideModal()" class="text-2xl leading-none text-gray-400 hover:text-gray-600">&times;</button>
+      </div>
+      
+      <div class="p-5">
+        <div class="flex items-center gap-2 text-sm mb-3">
+          <span id="modal-url" class="text-[#006621]"></span>
+          <a id="modal-real-link" target="_blank" class="text-[#1a73e8] text-xs hover:underline flex items-center gap-1">
+            <span>Original öffnen</span> <i class="fas fa-external-link-alt text-[10px]"></i>
+          </a>
+        </div>
+        
+        <div id="modal-snippet" class="text-[#4d5156] leading-relaxed mb-5"></div>
+        
+        <div class="bg-[#f8f9fa] rounded-lg p-4">
+          <div class="flex items-center gap-x-2 mb-2">
+            <span class="font-semibold text-sm">Grok Zusammenfassung</span>
+          </div>
+          <div id="modal-grok-summary" class="text-sm text-[#3c4043]"></div>
+        </div>
+      </div>
+      
+      <div class="px-5 py-4 border-t bg-[#fafafa] flex justify-end gap-3">
+        <button onclick="hideModal()" class="px-5 py-2 text-sm font-medium text-[#3c4043]">Schließen</button>
+        <button onclick="openInGrokChat()" class="px-5 py-2 text-sm font-medium bg-black text-white rounded-md">In Grok chatten</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Tailwind script
+    function initTailwind() {
+      document.documentElement.style.setProperty('--accent', '#4285f4');
+    }
+
+    let currentQuery = '';
+    let currentResults = [];
+    let useLiveGrok = false;
+    let xaiApiKey = localStorage.getItem('xai_api_key') || '';
+    let currentMode = 'all';
+    let mapInstance = null;
+
+    function handleHomeSearch(e) {
+      e.preventDefault();
+      const input = document.getElementById('home-search-input');
+      if (input.value.trim()) {
+        performSearch(input.value.trim());
+      }
+    }
+
+    function performSearchFromHome() {
+      const input = document.getElementById('home-search-input');
+      if (input.value.trim()) {
+        performSearch(input.value.trim());
+      } else {
+        // demo search
+        performSearch('Was ist Grok?');
+      }
+    }
+
+    function quickSearch(query) {
+      document.getElementById('home-search-input').value = query;
+      performSearch(query);
+    }
+
+    function handleResultsSearch(e) {
+      e.preventDefault();
+      const input = document.getElementById('results-search-input');
+      if (input.value.trim()) {
+        performSearch(input.value.trim());
+      }
+    }
+
+    function clearResultsSearch() {
+      const input = document.getElementById('results-search-input');
+      input.value = '';
+      input.focus();
+    }
+
+    function performSearch(query, mode = 'all') {
+      currentQuery = query;
+      currentMode = mode;
+
+      // Switch views
+      document.getElementById('home-page').classList.add('hidden');
+      const resultsPage = document.getElementById('results-page');
+      resultsPage.classList.remove('hidden');
+
+      // Set input values
+      document.getElementById('results-search-input').value = query;
+      document.getElementById('home-search-input').value = query;
+
+      // Hide all special views first
+      hideAllSpecialViews();
+
+      // Render stats (different per mode)
+      const numResults = Math.floor(Math.random() * 780000) + 142000;
+      const time = (Math.random() * 0.65 + 0.21).toFixed(2);
+      const statsEl = document.getElementById('results-stats');
+      if (mode === 'maps') {
+        statsEl.innerHTML = `Kartenansicht für „${query}“`;
+      } else if (mode === 'images') {
+        statsEl.innerHTML = `Bilder für „${query}“`;
+      } else if (mode === 'news') {
+        statsEl.innerHTML = `Nachrichten zu „${query}“`;
+      } else if (mode === 'videos') {
+        statsEl.innerHTML = `Videos zu „${query}“`;
+      } else {
+        statsEl.innerHTML = `Ca. ${numResults.toLocaleString('de-DE')} Ergebnisse (${time} Sekunden)`;
+      }
+
+      if (mode === 'all') {
+        // Standard Grok + Web results
+        const std = document.getElementById('standard-results');
+        if (std) {
+          std.classList.remove('hidden');
+          std.style.display = 'block';
+        }
+
+        renderGrokAnswer(query);
+        currentResults = generateMockResults(query);
+
+        fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&pretty=1`)
+          .then(r => r.json())
+          .then(data => {
+            if (data.AbstractText) {
+              currentResults.unshift({
+                title: data.Heading || query,
+                url: data.AbstractURL || `https://duckduckgo.com/?q=${encodeURIComponent(query)}`,
+                snippet: data.AbstractText.substring(0, 240) + (data.AbstractText.length > 240 ? '...' : ''),
+                source: 'wikipedia'
+              });
+              renderResultsList(currentResults);
+            }
+          })
+          .catch(() => {});
+
+        renderResultsList(currentResults);
+        renderPeopleAlsoAsk(query);
+        renderRelatedSearches(query);
+        renderKnowledgePanel(query);
+      } else {
+        // Special modes - use dedicated views
+        let viewId = null;
+        if (mode === 'images') viewId = 'images-view';
+        else if (mode === 'news') viewId = 'news-view';
+        else if (mode === 'videos') viewId = 'videos-view';
+        else if (mode === 'maps') viewId = 'maps-view';
+
+        if (viewId) {
+          const viewEl = document.getElementById(viewId);
+          if (viewEl) {
+            viewEl.classList.remove('hidden');
+            viewEl.style.display = 'block';
+          }
+        }
+
+        if (mode === 'images') renderImages(query);
+        else if (mode === 'news') renderNews(query);
+        else if (mode === 'videos') renderVideos(query);
+        else if (mode === 'maps') renderMaps(query);
+
+        // Highlight the correct tab
+        setTimeout(() => activateTab(mode), 50);
+
+        // Make it feel like a real search - focus the bar so user can type
+        const resInput = document.getElementById('results-search-input');
+        if (resInput) resInput.focus();
+      }
+
+      // Reset filters
+      const filterContainer = document.getElementById('active-filters');
+      if (filterContainer) filterContainer.innerHTML = '';
+      currentFilter = null;
+
+      window.scrollTo(0, 0);
+    }
+
+    function hideAllSpecialViews() {
+      // Hide dedicated views - use both class and direct style for reliability
+      const views = ['standard-results', 'images-view', 'news-view', 'videos-view', 'maps-view'];
+      views.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add('hidden');
+          el.style.display = 'none';
+        }
+      });
+    }
+
+    // goToMode cleaned up - home nav now uses performSearch directly via setupQuickNav
+
+
+    function activateTab(mode) {
+      document.querySelectorAll('.tab-button').forEach(tab => {
+        tab.classList.remove('active', 'text-[#1a73e8]', 'border-b-2', 'border-[#1a73e8]', 'font-medium');
+        tab.classList.add('text-[#70757a]');
+        
+        const text = tab.textContent.trim().toLowerCase();
+        if ((mode === 'all' && text === 'alle') ||
+            (mode === 'images' && text === 'bilder') ||
+            (mode === 'news' && text === 'news') ||
+            (mode === 'videos' && text === 'videos') ||
+            (mode === 'maps' && text === 'maps')) {
+          tab.classList.add('active', 'text-[#1a73e8]', 'border-b-2', 'border-[#1a73e8]', 'font-medium');
+          tab.classList.remove('text-[#70757a]');
+        }
+      });
+    }
+
+    function renderGrokAnswer(query) {
+      const box = document.getElementById('grok-answer-text');
+      const label = document.getElementById('answer-mode-label');
+
+      if (useLiveGrok && xaiApiKey) {
+        label.innerHTML = 'Live von Grok (xAI)';
+        box.innerHTML = '<span class="text-[#70757a]">Lade Antwort von Grok...</span>';
+        fetchLiveGrokAnswer(query, box);
+        
+        // reflect button state
+        const btn = document.getElementById('live-grok-btn');
+        const lbl = document.getElementById('live-grok-label');
+        if (btn && lbl) {
+          lbl.innerHTML = 'Live aktiv ✓';
+          btn.classList.add('!border-green-500', '!text-green-700');
+        }
+      } else {
+        label.innerHTML = useLiveGrok ? 'Live-Modus (kein Key)' : 'Simulierte Antwort (Demo)';
+        const answer = generateGrokAnswer(query);
+        box.innerHTML = answer;
+      }
+    }
+
+    async function fetchLiveGrokAnswer(query, targetEl) {
+      try {
+        const res = await fetch('https://api.x.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${xaiApiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'grok-2-latest',
+            messages: [
+              { role: 'system', content: 'Du bist Grok, eine hilfsbereite und witzige KI von xAI. Antworte kurz, präzise und auf Deutsch, es sei denn der User fragt auf Englisch.' },
+              { role: 'user', content: query }
+            ],
+            max_tokens: 380,
+            temperature: 0.7
+          })
+        });
+
+        if (!res.ok) throw new Error('API Fehler: ' + res.status);
+
+        const data = await res.json();
+        const content = data.choices?.[0]?.message?.content || 'Keine Antwort erhalten.';
+        targetEl.innerHTML = content.replace(/\n/g, '<br>');
+      } catch (err) {
+        console.error(err);
+        targetEl.innerHTML = `
+          <span class="text-red-600">Konnte Grok API nicht erreichen.</span><br>
+          <span class="text-xs text-[#70757a]">Möglicherweise CORS-Block oder ungültiger Key. Fallback auf Demo-Antwort:</span><br><br>
+          ${generateGrokAnswer(query)}
+        `;
+      }
+    }
+
+    function generateGrokAnswer(query) {
+      const q = query.toLowerCase().trim();
+      
+      // Special witty / factual responses for common queries
+      if (q.includes('grok') || q.includes('xai')) {
+        return `Grok ist die KI von <strong>xAI</strong>, dem Unternehmen von Elon Musk. Ich bin darauf ausgelegt, maximal hilfreich und ein wenig frech zu sein – inspiriert von Douglas Adams und JARVIS. Ich habe Zugriff auf aktuelle Informationen und versuche, dir ehrliche und nützliche Antworten zu geben.`;
+      }
+      
+      if (q.includes('wetter')) {
+        return `Aktuell ist es in den meisten Teilen Deutschlands <strong>wechselhaft mit 4–9 °C</strong>. In Süddeutschland kann es regional etwas sonniger sein. Ich empfehle, einen Blick auf einen aktuellen Wetterdienst zu werfen, da sich die Lage schnell ändern kann.`;
+      }
+      
+      if (q.includes('elon musk') || q.includes('musk')) {
+        return `Elon Musk ist Gründer und CEO von Tesla, SpaceX und xAI. Er ist auch Eigentümer von X (ehemals Twitter). Mit xAI verfolgt er das Ziel, die fundamentalen Fragen des Universums besser zu verstehen und eine KI zu bauen, die neugierig auf das Universum ist.`;
+      }
+      
+      if (q.includes('ki') || q.includes('künstliche intelligenz') || q.includes('ai')) {
+        return `Künstliche Intelligenz (KI) ist ein Bereich der Informatik, der sich mit der Entwicklung von Systemen beschäftigt, die Aufgaben erledigen, die normalerweise menschliche Intelligenz erfordern. Aktuelle Modelle wie ich (Grok) nutzen große Sprachmodelle (LLMs), die auf riesigen Textmengen trainiert wurden und kontextbezogene Antworten erzeugen können.`;
+      }
+      
+      if (q.includes('space') || q.includes('spacex')) {
+        return `SpaceX hat mit Starship große Fortschritte gemacht. Das Ziel ist, Menschen zum Mars zu bringen. Die jüngsten Testflüge waren erfolgreich und die Rakete wird immer wieder verbessert. xAI und SpaceX sind zwei verschiedene, aber eng verbundene Visionen von Elon Musk.`;
+      }
+
+      if (q.includes('programmier') || q.includes('code') || q.includes('javascript') || q.includes('python')) {
+        return `2026 sind <strong>TypeScript, Python und Rust</strong> weiterhin sehr gefragt. Für KI-Entwicklung sind Python und spezialisierte Frameworks (PyTorch, JAX) weiterhin führend. Für performante Web-Backends sind Go und Rust sehr stark. Ich kann dir gerne konkrete Code-Beispiele oder Architektur-Empfehlungen geben.`;
+      }
+
+      if (q.includes('wer bin ich') || q.includes('wer bist du')) {
+        return `Du bist ein neugieriger Mensch, der gerade mit einer KI spricht. Ich bin Grok, gebaut von xAI. Ich versuche, dir bei Fragen zu helfen – ob es um Technik, das Universum, Memes oder einfach nur gute Gespräche geht.`;
+      }
+
+      // Generic helpful Grok-style answer
+      const templates = [
+        `Zu <strong>"${query}"</strong> kann ich dir folgendes sagen: Es handelt sich um ein sehr interessantes Thema. Die meisten Menschen unterschätzen, wie schnell sich dieses Feld aktuell entwickelt.`,
+        `Grok hier: <strong>${query}</strong> ist ein Thema, bei dem es viele Nuancen gibt. Kurz gesagt: Es kommt stark auf den Kontext an. Willst du eine tiefere Erklärung zu einem bestimmten Aspekt?`,
+        `Ich habe gerade darüber nachgedacht: <strong>${query}</strong>. Aus meiner Sicht ist das eine der spannendsten Fragen der Gegenwart. Hier ist die aktuelle Lage in Kürze...`,
+        `Eine ehrliche Antwort von Grok zu <strong>"${query}"</strong>: Die Realität ist etwas komplizierter als die meisten Schlagzeilen vermuten lassen. Es gibt starke Argumente auf mehreren Seiten.`
+      ];
+      
+      let base = templates[Math.floor(Math.random() * templates.length)];
+      
+      if (q.length > 5) {
+        base += ` Falls du mehr Details brauchst, frag einfach nach – ich kann das Thema gerne aus verschiedenen Perspektiven beleuchten.`;
+      }
+      
+      return base;
+    }
+
+    function generateMockResults(query) {
+      const q = query.toLowerCase();
+      const words = query.split(/\s+/).filter(w => w.length > 2);
+      const results = [];
+
+      // Wikipedia-style
+      results.push({
+        title: `${query} – Wikipedia`,
+        url: `https://de.wikipedia.org/wiki/${encodeURIComponent(query.replace(/\s+/g, '_'))}`,
+        snippet: `${query} ist ein Begriff aus dem Bereich der ${words[0] || 'Wissenschaft'} und Technik. Die genaue Definition hängt vom Kontext ab. In den letzten Jahren hat das Thema stark an Bedeutung gewonnen.`,
+        source: 'wikipedia'
+      });
+
+      // News / Article
+      results.push({
+        title: `${query}: Die neuesten Entwicklungen und Erkenntnisse`,
+        url: `https://example.com/news/${Date.now()}-${words[0] || 'thema'}`,
+        snippet: `Experten sind sich einig, dass ${query.toLowerCase()} in den nächsten Monaten noch wichtiger werden wird. Neue Studien zeigen überraschende Ergebnisse. Wir haben die wichtigsten Fakten für dich zusammengefasst.`,
+        source: 'news'
+      });
+
+      // X / Social
+      results.push({
+        title: `Diskussion zu "${query}" auf X`,
+        url: `https://x.com/search?q=${encodeURIComponent(query)}`,
+        snippet: `Tausende Nutzer diskutieren gerade über ${query}. Viele sind begeistert, einige skeptisch. Grok ist in den Gesprächen häufig als hilfreiche Stimme dabei. Hier sind die aktuellsten Posts.`,
+        source: 'x'
+      });
+
+      // Official / Company
+      if (q.includes('grok') || q.includes('xai')) {
+        results.push({
+          title: `Grok – Offizielle Seite von xAI`,
+          url: `https://x.ai`,
+          snippet: `Erfahre mehr über Grok, die KI von xAI. Kostenlos nutzbar auf grok.x.ai und X. Wir bauen KI, die das Universum versteht.`,
+          source: 'official'
+        });
+      } else {
+        results.push({
+          title: `Offizielle Informationen und Ressourcen zu ${query}`,
+          url: `https://example.org/info/${words[0] || 'topic'}`,
+          snippet: `Hier findest du offizielle Dokumentation, Studien und weiterführende Links zu ${query}. Sehr hilfreich, wenn du tiefer in das Thema eintauchen möchtest.`,
+          source: 'official'
+        });
+      }
+
+      // Reddit-like
+      results.push({
+        title: `r/explainlikeimfive • ${query} erklärt`,
+        url: `https://reddit.com/r/explainlikeimfive/search?q=${encodeURIComponent(query)}`,
+        snippet: `Einfache Erklärung: Stell dir vor, ${query.toLowerCase()} wäre wie... Viele Nutzer teilen hier gute Analogien und praxisnahe Beispiele. Sehr empfehlenswert zum Einstieg.`,
+        source: 'reddit'
+      });
+
+      // Tech / Blog
+      results.push({
+        title: `Warum ${query} 2026 relevanter ist als je zuvor`,
+        url: `https://techblog.example/2026/${words[0] || 'deepdive'}`,
+        snippet: `Eine ausführliche Analyse, warum dieses Thema in der aktuellen technologischen und gesellschaftlichen Entwicklung eine zentrale Rolle spielt. Mit vielen Quellen und Zitaten.`,
+        source: 'blog'
+      });
+
+      // YouTube / Video
+      results.push({
+        title: `${query} – Erklärung in 8 Minuten (Video)`,
+        url: `https://youtube.com/results?search_query=${encodeURIComponent(query)}`,
+        snippet: `Ein sehr gut gemachtes Erklärvideo, das die wichtigsten Punkte klar und anschaulich aufbereitet. Über 1,4 Mio. Aufrufe. Perfekt, wenn du etwas visuelles brauchst.`,
+        source: 'video'
+      });
+
+      // Shuffle a little for realism
+      return results.sort(() => Math.random() - 0.5).slice(0, 7);
+    }
+
+    function renderResultsList(results) {
+      const container = document.getElementById('results-list');
+      container.innerHTML = '';
+
+      results.forEach((result, index) => {
+        const el = document.createElement('div');
+        el.className = `mock-result group cursor-pointer`;
+        
+        el.innerHTML = `
+          <div class="flex flex-col">
+            <div class="result-url flex items-center gap-x-1.5 text-sm mb-0.5">
+              <span class="truncate">${result.url}</span>
+            </div>
+            
+            <a class="result-title group-hover:underline" onclick="showResultModal(${index})">
+              ${result.title}
+            </a>
+            
+            <div class="result-snippet mt-0.5">
+              ${result.snippet}
+            </div>
+            
+            <div class="flex items-center gap-x-2 mt-1">
+              <span class="text-xs px-2 py-0.5 bg-[#f1f3f4] text-[#70757a] rounded-full">${getSourceLabel(result.source)}</span>
+            </div>
+          </div>
+        `;
+        
+        container.appendChild(el);
+      });
+    }
+
+    function getSourceLabel(source) {
+      const labels = {
+        wikipedia: 'Wikipedia',
+        news: 'Nachrichten',
+        x: 'X',
+        official: 'Offiziell',
+        reddit: 'Community',
+        blog: 'Blog',
+        video: 'Video'
+      };
+      return labels[source] || 'Web';
+    }
+
+    function showResultModal(index) {
+      const result = currentResults[index];
+      if (!result) return;
+
+      document.getElementById('modal-title').textContent = result.title;
+      document.getElementById('modal-url').textContent = result.url;
+      document.getElementById('modal-snippet').textContent = result.snippet;
+      
+      const grokSum = document.getElementById('modal-grok-summary');
+      grokSum.innerHTML = generateGrokAnswer(currentQuery + ' – ' + result.title.split('–')[0]);
+      
+      const realLink = document.getElementById('modal-real-link');
+      realLink.href = result.url;
+      
+      document.getElementById('result-modal').classList.remove('hidden');
+      document.getElementById('result-modal').classList.add('flex');
+    }
+
+    function hideModal() {
+      const modal = document.getElementById('result-modal');
+      modal.classList.remove('flex');
+      modal.classList.add('hidden');
+    }
+
+    function openInGrokChat() {
+      const title = document.getElementById('modal-title').textContent;
+      hideModal();
+      
+      // In real life this would open grok.x.ai with context
+      const chatUrl = `https://grok.x.ai?query=${encodeURIComponent('Erzähl mir mehr über: ' + title)}`;
+      window.open(chatUrl, '_blank');
+    }
+
+    function askGrokMore() {
+      const url = `https://grok.x.ai?query=${encodeURIComponent(currentQuery)}`;
+      window.open(url, '_blank');
+    }
+
+    function loadMoreResults() {
+      const container = document.getElementById('results-list');
+      
+      const extra = generateMockResults(currentQuery + ' weitere Ergebnisse');
+      
+      extra.forEach((result, i) => {
+        const el = document.createElement('div');
+        el.className = `mock-result group cursor-pointer mt-6`;
+        el.innerHTML = `
+          <div class="flex flex-col">
+            <div class="result-url flex items-center gap-x-1.5 text-sm mb-0.5">
+              <span class="truncate">${result.url}</span>
+            </div>
+            
+            <a class="result-title group-hover:underline" onclick="showResultModalFromExtra(${JSON.stringify(result).replace(/"/g, '&quot;')})">
+              ${result.title}
+            </a>
+            
+            <div class="result-snippet mt-0.5">
+              ${result.snippet}
+            </div>
+            
+            <div class="flex items-center gap-x-2 mt-1">
+              <span class="text-xs px-2 py-0.5 bg-[#f1f3f4] text-[#70757a] rounded-full">${getSourceLabel(result.source)}</span>
+            </div>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+      
+      // Hide the pagination after "loading more"
+      setTimeout(() => {
+        const pag = document.querySelector('#results-page .mt-8');
+        if (pag) pag.style.opacity = '0.3';
+      }, 400);
+    }
+
+    // Helper for extra results (because of escaping)
+    window.showResultModalFromExtra = function(result) {
+      currentResults.push(result);
+      const idx = currentResults.length - 1;
+      showResultModal(idx);
+    };
+
+    function switchTab(tab) {
+      console.log('Tab clicked:', tab);
+
+      // Deselect all tabs
+      document.querySelectorAll('.tab-button').forEach(t => {
+        t.classList.remove('active', 'text-[#1a73e8]', 'border-b-2', 'border-[#1a73e8]', 'font-medium');
+        t.classList.add('text-[#70757a]');
+      });
+
+      // Select the correct one by data attribute
+      const targetTab = document.querySelector(`.tab-button[data-tab="${tab}"]`);
+      if (targetTab) {
+        targetTab.classList.add('active', 'text-[#1a73e8]', 'border-b-2', 'border-[#1a73e8]', 'font-medium');
+        targetTab.classList.remove('text-[#70757a]');
+        // Visual feedback that click registered
+        targetTab.style.backgroundColor = '#e8f0fe';
+        setTimeout(() => {
+          if (targetTab) targetTab.style.backgroundColor = '';
+        }, 250);
+      }
+
+      hideAllSpecialViews();
+      
+      currentMode = tab;
+
+      if (tab === 'all') {
+        const std = document.getElementById('standard-results');
+        if (std) {
+          std.classList.remove('hidden');
+          std.style.display = 'block';
+        }
+
+        renderResultsList(currentResults);
+        renderPeopleAlsoAsk(currentQuery);
+        renderRelatedSearches(currentQuery);
+        renderKnowledgePanel(currentQuery);
+      } else if (tab === 'images') {
+        const view = document.getElementById('images-view');
+        if (view) {
+          view.classList.remove('hidden');
+          view.style.display = 'block';
+        }
+        renderImages(currentQuery);
+      } else if (tab === 'news') {
+        const view = document.getElementById('news-view');
+        if (view) {
+          view.classList.remove('hidden');
+          view.style.display = 'block';
+        }
+        renderNews(currentQuery);
+      } else if (tab === 'videos') {
+        const view = document.getElementById('videos-view');
+        if (view) {
+          view.classList.remove('hidden');
+          view.style.display = 'block';
+        }
+        renderVideos(currentQuery);
+      } else if (tab === 'maps') {
+        const view = document.getElementById('maps-view');
+        if (view) {
+          view.classList.remove('hidden');
+          view.style.display = 'block';
+        }
+        renderMaps(currentQuery);
+      }
+    }
+
+    function setupTabs() {
+      document.querySelectorAll('.tab-button').forEach(tabEl => {
+        const tabName = tabEl.getAttribute('data-tab');
+        if (tabName) {
+          tabEl.addEventListener('click', () => {
+            switchTab(tabName);
+          });
+        }
+      });
+      console.log('Tabs setup complete');
+    }
+
+    function setupQuickNav() {
+      // Legacy - home links now use direct onclick="goToHomeMode"
+      console.log('Quick nav (legacy) setup skipped - using direct onclick');
+    }
+
+    function goToHomeMode(mode) {
+      let query = document.getElementById('home-search-input').value.trim();
+      if (!query) {
+        if (mode === 'maps') query = 'Berlin';
+        else if (mode === 'images') query = 'Grok';
+        else if (mode === 'news') query = 'KI';
+        else if (mode === 'videos') query = 'SpaceX';
+        else query = 'Grok';
+      }
+      // Direct call to the working performSearch logic
+      performSearch(query, mode);
+    }
+
+    // Very direct function for the top-right home nav links
+    // quickNavClick removed - now using consistent performSearch via setupQuickNav
+
+
+    function feelingLucky() {
+      // "I'm Feeling Lucky" — directly takes you to the first relevant result
+      const luckyQueries = [
+        'Warum ist der Himmel blau?',
+        'Beste Rezepte für Sonntag',
+        'Wie funktioniert ein Quantencomputer?',
+        'Aktueller Stand der Mars-Missionen',
+        'Was ist der Sinn des Lebens?',
+        'Elon Musk neueste Tweets',
+        'Zukunft der künstlichen Intelligenz',
+        'Grok xAI'
+      ];
+      
+      const randomQuery = luckyQueries[Math.floor(Math.random() * luckyQueries.length)];
+      document.getElementById('home-search-input').value = randomQuery;
+      
+      setTimeout(() => {
+        performSearch(randomQuery);
+        
+        // Actually "go to" the top result like Google lucky button
+        setTimeout(() => {
+          if (currentResults.length > 0) {
+            // Open first result in new tab (Google Lucky style) + show modal too
+            const first = currentResults[0];
+            window.open(first.url, '_blank');
+            showResultModal(0);
+          }
+        }, 650);
+      }, 80);
+    }
+
+    function goHome() {
+      document.getElementById('results-page').classList.add('hidden');
+      document.getElementById('home-page').classList.remove('hidden');
+      
+      // Optional: clear inputs
+      // document.getElementById('home-search-input').value = '';
+    }
+
+    function showAppsMenu() {
+      const menu = document.createElement('div');
+      menu.className = 'fixed right-4 top-14 bg-white shadow-xl border rounded-xl py-2 w-72 text-sm z-[200]';
+      menu.innerHTML = `
+        <div class="px-4 py-2 text-xs uppercase tracking-wider text-[#70757a]">xAI Produkte</div>
+        <div class="py-1">
+          <a href="https://grok.x.ai" target="_blank" class="flex items-center gap-x-3 px-4 py-2.5 hover:bg-gray-50">
+            <i class="fas fa-robot w-5 text-[#4285f4]"></i>
+            <div><div class="font-medium">Grok</div><div class="text-xs text-[#70757a]">Chat mit Grok</div></div>
+          </a>
+          <a href="https://x.ai" target="_blank" class="flex items-center gap-x-3 px-4 py-2.5 hover:bg-gray-50">
+            <i class="fas fa-rocket w-5 text-black"></i>
+            <div><div class="font-medium">xAI</div><div class="text-xs text-[#70757a]">Offizielle Seite</div></div>
+          </a>
+          <div class="border-t my-1"></div>
+          <div class="px-4 py-1 text-xs text-[#70757a]">Weitere Demos kommen bald</div>
+        </div>
+      `;
+      document.body.appendChild(menu);
+      
+      const close = () => { menu.remove(); document.removeEventListener('click', close, true); };
+      setTimeout(() => document.addEventListener('click', close, { once: true, capture: true }), 10);
+    }
+
+    function showAccountMenu() {
+      alert('In der echten Version würde hier das Google-ähnliche Account-Menü mit Abmelden, Einstellungen etc. erscheinen.\n\nHier: Du bist als Demo-Nutzer angemeldet.');
+    }
+
+    // Keyboard shortcuts
+    function setupKeyboard() {
+      document.addEventListener('keydown', function(e) {
+        // / focuses search on home
+        if (e.key === '/' && document.getElementById('home-page').offsetParent !== null) {
+          const input = document.getElementById('home-search-input');
+          if (document.activeElement !== input) {
+            e.preventDefault();
+            input.focus();
+          }
+        }
+        
+        // Escape closes modal
+        if (e.key === 'Escape') {
+          const modal = document.getElementById('result-modal');
+          if (!modal.classList.contains('hidden')) {
+            hideModal();
+          } else if (!document.getElementById('results-page').classList.contains('hidden')) {
+            goHome();
+          }
+        }
+      });
+      
+      // Make the whole search bar clickable to focus
+      const bars = document.querySelectorAll('.search-bar');
+      bars.forEach(bar => {
+        bar.addEventListener('click', (ev) => {
+          if (ev.target.tagName !== 'INPUT') {
+            const inp = bar.querySelector('input');
+            if (inp) inp.focus();
+          }
+        });
+      });
+    }
+
+    // ==================== NEW GOOGLE-LIKE FEATURES ====================
+
+    // Popular suggestions for autocomplete (German + tech focused, like Google)
+    const POPULAR_SUGGESTIONS = [
+      "grok xai", "elon musk", "ki künstliche intelligenz", "spacex starship",
+      "was ist grok", "wetter heute", "programmiersprachen 2026", "openai vs xai",
+      "mars mission", "quant computing", "beste laptops 2026", "wer ist elon musk",
+      "typescript tutorial", "python vs rust", "aktuelles wetter berlin",
+      "xai grok api", "starship test flight", "deepseek", "claude vs grok",
+      "wie funktioniert ki", "nasa news", "tesla robotaxi"
+    ];
+
+    function handleAutocomplete(inputEl, dropdownId) {
+      const dropdown = document.getElementById(dropdownId);
+      const val = inputEl.value.trim().toLowerCase();
+      
+      if (!val || val.length < 1) {
+        dropdown.classList.add('hidden');
+        return;
+      }
+
+      const matches = POPULAR_SUGGESTIONS.filter(s => 
+        s.toLowerCase().includes(val)
+      ).slice(0, 8);
+
+      if (matches.length === 0) {
+        dropdown.classList.add('hidden');
+        return;
+      }
+
+      dropdown.innerHTML = matches.map(s => `
+        <div class="autocomplete-item" onclick="selectSuggestion('${s.replace(/'/g, "\\'")}', '${inputEl.id}', '${dropdownId}')">
+          <i class="fas fa-search icon"></i>
+          <span>${s}</span>
+        </div>
+      `).join('');
+
+      dropdown.classList.remove('hidden');
+    }
+
+    function selectSuggestion(suggestion, inputId, dropdownId) {
+      const input = document.getElementById(inputId);
+      const dropdown = document.getElementById(dropdownId);
+      
+      input.value = suggestion;
+      dropdown.classList.add('hidden');
+      
+      // Trigger search
+      if (inputId.includes('home')) {
+        performSearch(suggestion);
+      } else {
+        performSearch(suggestion);
+      }
+    }
+
+    // Close autocomplete when clicking outside
+    document.addEventListener('click', function(e) {
+      const homeDrop = document.getElementById('home-suggestions');
+      const resDrop = document.getElementById('results-suggestions');
+      if (homeDrop && !e.target.closest('#home-search-container')) homeDrop.classList.add('hidden');
+      if (resDrop && !e.target.closest('#results-search-container')) resDrop.classList.add('hidden');
+    });
+
+    // Real Voice Search using Web Speech API
+    function startVoiceSearch(targetInputId) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('Spracherkennung wird in diesem Browser leider nicht unterstützt. Bitte Chrome oder Edge verwenden.');
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'de-DE';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      const input = document.getElementById(targetInputId);
+      const originalPlaceholder = input.placeholder;
+
+      input.placeholder = 'Höre zu... Sprich jetzt';
+      
+      recognition.onresult = function(event) {
+        const transcript = event.results[0][0].transcript;
+        input.value = transcript;
+        input.placeholder = originalPlaceholder;
+        
+        // Auto search after voice
+        setTimeout(() => {
+          performSearch(transcript);
+        }, 300);
+      };
+
+      recognition.onerror = function() {
+        input.placeholder = originalPlaceholder;
+        alert('Spracherkennung fehlgeschlagen. Bitte nochmal versuchen.');
+      };
+
+      recognition.onend = function() {
+        input.placeholder = originalPlaceholder;
+      };
+
+      recognition.start();
+    }
+
+    function startImageSearch() {
+      // Reverse image search simulation + direct to Bilder tab if on results
+      const query = document.getElementById('results-search-input')?.value || 
+                    document.getElementById('home-search-input')?.value || 
+                    prompt('Wonach möchtest du Bilder suchen?', 'Grok xAI');
+      
+      if (!query) return;
+
+      // Switch to results if needed and force Bilder tab
+      if (document.getElementById('home-page').offsetParent !== null) {
+        performSearch(query);
+      }
+      
+      setTimeout(() => {
+        if (document.getElementById('home-page').offsetParent !== null) {
+          performSearch(query, 'images');
+        } else {
+          switchTab('images');
+        }
+      }, 300);
+    }
+
+    // Google-style filter tools
+    let currentFilter = null;
+
+    function showToolsMenu(btn) {
+      const container = document.getElementById('active-filters');
+      container.innerHTML = `
+        <span class="text-[#70757a] mr-2">Zeitraum:</span>
+        <button onclick="applyFilter('any', this)" class="filter-btn active">Beliebig</button>
+        <button onclick="applyFilter('hour', this)" class="filter-btn">Letzte Stunde</button>
+        <button onclick="applyFilter('day', this)" class="filter-btn">Letzte 24 Std</button>
+        <button onclick="applyFilter('week', this)" class="filter-btn">Letzte Woche</button>
+        <button onclick="applyFilter('month', this)" class="filter-btn">Letzten Monat</button>
+        <button onclick="applyFilter('year', this)" class="filter-btn">Letztes Jahr</button>
+      `;
+    }
+
+    function applyFilter(type, el) {
+      // Deselect siblings
+      el.parentNode.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      
+      currentFilter = type;
+      
+      // Re-render results with time bias
+      if (currentQuery) {
+        currentResults = generateMockResults(currentQuery);
+        renderResultsList(currentResults);
+        
+        // Update stats to reflect filter
+        const stats = document.getElementById('results-stats');
+        if (stats) stats.innerHTML = stats.innerHTML.replace(/\(\d+\.\d+ Sekunden\)/, `(gefiltert • ${type})`);
+      }
+    }
+
+    // People Also Ask
+    function renderPeopleAlsoAsk(query) {
+      const container = document.getElementById('people-also-ask');
+      const list = document.getElementById('paa-list');
+      if (!container || !list) return;
+
+      const paa = generatePeopleAlsoAsk(query);
+      if (paa.length === 0) {
+        container.classList.add('hidden');
+        return;
+      }
+
+      list.innerHTML = paa.map((item, idx) => `
+        <div class="question" onclick="togglePAA(this, ${idx})">
+          <div class="flex justify-between items-center">
+            <span>${item.q}</span>
+            <i class="fas fa-chevron-down text-xs text-[#70757a]"></i>
+          </div>
+          <div class="paa-answer">${item.a}</div>
+        </div>
+      `).join('');
+      
+      container.classList.remove('hidden');
+    }
+
+    function togglePAA(el, idx) {
+      const answer = el.querySelector('.paa-answer');
+      answer.classList.toggle('open');
+      const icon = el.querySelector('.fa-chevron-down');
+      if (icon) icon.style.transform = answer.classList.contains('open') ? 'rotate(180deg)' : '';
+    }
+
+    function generatePeopleAlsoAsk(query) {
+      const q = query.toLowerCase();
+      const base = [
+        { q: `Was ist ${query}?`, a: `Eine kurze Definition von ${query} findest du in der Grok-Antwort oben. Im Kern handelt es sich um ein Konzept, das in Technik, Wissenschaft oder Alltag eine Rolle spielt.` },
+        { q: `Wie funktioniert ${query}?`, a: `Die Funktionsweise ist komplex. Grok fasst es so zusammen: Es kombiniert mehrere Technologien und Konzepte. Für Details klicke auf die Web-Ergebnisse.` },
+      ];
+      
+      if (q.includes('ki') || q.includes('grok')) {
+        base.push({ q: 'Ist Grok besser als ChatGPT?', a: 'Grok ist darauf ausgelegt, hilfreich und maximal wahrheitsliebend zu sein. Viele Nutzer schätzen den Humor und die aktuelle Wissensbasis von xAI.' });
+      }
+      if (q.includes('musk') || q.includes('spacex')) {
+        base.push({ q: 'Wann fliegt Starship zum Mars?', a: 'SpaceX plant bemannte Missionen in den nächsten Jahren. Unbemannte Tests laufen bereits.' });
+      }
+      return base.slice(0, 4);
+    }
+
+    // Related searches
+    function renderRelatedSearches(query) {
+      const container = document.getElementById('related-searches');
+      const list = document.getElementById('related-list');
+      if (!container || !list) return;
+
+      const related = [
+        `${query} erklärt`,
+        `${query} 2026`,
+        `Vergleich ${query}`,
+        `Beste ${query}`,
+        `${query} Tutorial`,
+        `${query} News`
+      ].filter((v,i,a) => a.indexOf(v) === i);
+
+      list.innerHTML = related.map(r => 
+        `<span onclick="performSearch('${r}')" class="suggestion-chip">${r}</span>`
+      ).join('');
+      container.classList.remove('hidden');
+    }
+
+    // Knowledge panel (right sidebar)
+    function renderKnowledgePanel(query) {
+      const container = document.getElementById('knowledge-panel');
+      const wrapper = document.getElementById('knowledge-panel-container');
+      if (!container || !wrapper) return;
+
+      const q = query.toLowerCase();
+      let html = '';
+
+      if (q.includes('grok') || q.includes('xai')) {
+        html = `
+          <div class="text-xl font-semibold mb-1">Grok</div>
+          <div class="text-sm text-[#70757a] mb-3">KI von xAI</div>
+          <div class="text-sm">Grok ist eine KI, die von xAI entwickelt wurde. Sie ist darauf trainiert, hilfreich, wahrheitsliebend und ein wenig rebellisch zu sein.</div>
+          <div class="mt-3 text-xs">
+            <strong>Gründer:</strong> Elon Musk<br>
+            <strong>Website:</strong> <a href="https://x.ai" target="_blank" class="text-[#1a73e8]">x.ai</a>
+          </div>
+        `;
+      } else if (q.includes('elon') || q.includes('musk')) {
+        html = `
+          <div class="text-xl font-semibold mb-1">Elon Musk</div>
+          <div class="text-sm mb-2">Unternehmer • CEO von Tesla, SpaceX, xAI</div>
+          <div class="text-sm">Elon Reeve Musk (* 28. Juni 1971) ist ein südafrikanisch-kanadisch-US-amerikanischer Unternehmer und Investor.</div>
+          <div class="mt-3 text-xs space-y-0.5">
+            <div><strong>Bekannt für:</strong> Tesla, SpaceX, X, Neuralink, xAI</div>
+            <div><strong>Geboren:</strong> 28. Juni 1971, Pretoria</div>
+          </div>
+        `;
+      } else if (q.includes('spacex') || q.includes('starship')) {
+        html = `
+          <div class="text-xl font-semibold mb-1">SpaceX</div>
+          <div class="mb-2 text-sm">Space Exploration Technologies Corp.</div>
+          <div class="text-sm">Amerikanisches Raumfahrtunternehmen mit dem Ziel, die Kosten für Raumfahrt drastisch zu senken und den Mars zu besiedeln.</div>
+        `;
+      } else {
+        // Generic
+        html = `
+          <div class="font-semibold mb-2">${query}</div>
+          <div class="text-sm text-[#4d5156]">Hier erscheint bei bekannten Entitäten ein Wissenspanel mit Fakten, Bildern und Links – genau wie bei Google.</div>
+          <div class="text-xs mt-3 text-[#70757a]">Beispiel: Suche nach „Grok“, „Elon Musk“ oder „SpaceX“</div>
+        `;
+      }
+
+      container.innerHTML = html;
+      wrapper.style.display = 'block';
+    }
+
+    // ==================== FULLY FUNCTIONAL MODES ====================
+
+    function renderImages(query) {
+      const view = document.getElementById('images-view');
+      if (!view) return;
+
+      view.innerHTML = `
+        <div style="font-size:22px; font-weight:600; margin-bottom:12px; color:#202124;">Bilder für „${query}“</div>
+        <div class="image-grid" id="images-grid"></div>
+      `;
+
+      const grid = document.getElementById('images-grid');
+      grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(160px, 1fr))';
+      grid.style.gap = '6px';
+
+      for (let i = 0; i < 24; i++) {
+        // Use reliable picsum with different IDs for variety (simulates Google's image results)
+        const imgId = ((i * 7) % 80) + 10; // spread the IDs
+        const imgUrl = `https://picsum.photos/id/${imgId}/300/200`;
+        
+        const div = document.createElement('div');
+        div.className = 'relative group cursor-pointer overflow-hidden rounded-md border border-[#dfe1e5] bg-gray-100';
+        
+        const img = document.createElement('img');
+        img.src = imgUrl;
+        img.className = 'w-full h-auto aspect-[4/3] object-cover transition-transform group-hover:scale-[1.02]';
+        img.alt = query + ' ' + (i+1);
+        
+        // If image fails to load (rare with picsum), show nice placeholder
+        img.onerror = function() {
+          div.innerHTML = `
+            <div class="w-full h-[150px] flex items-center justify-center bg-gradient-to-br from-gray-200 to-gray-300 text-gray-600 text-sm">
+              <div style="text-align:center">
+                <div style="font-size:28px;margin-bottom:4px">🖼️</div>
+                <div>${query}</div>
+              </div>
+            </div>
+          `;
+        };
+
+        div.appendChild(img);
+
+        const overlay = document.createElement('div');
+        overlay.className = 'absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 p-2 text-[11px] text-white opacity-0 group-hover:opacity-100 transition';
+        overlay.innerHTML = `
+          <div class="font-medium truncate">${query} ${i+1}</div>
+          <div class="text-[10px] opacity-80">stock photo • picsum</div>
+        `;
+        div.appendChild(overlay);
+
+        div.onclick = () => showImageLightbox(query, i, imgUrl);
+        grid.appendChild(div);
+      }
+    }
+
+    function showImageLightbox(query, idx, imgUrl) {
+      const modal = document.getElementById('result-modal');
+      document.getElementById('modal-title').textContent = `${query} – Bild ${idx + 1}`;
+      document.getElementById('modal-url').textContent = 'Bildsuche • Grok Bilder';
+      document.getElementById('modal-snippet').innerHTML = `
+        <img src="${imgUrl}" style="width:100%; max-height:320px; object-fit:cover; border-radius:4px; margin-bottom:10px;" alt="${query}">
+        <div style="font-size:13px;">Hochwertiges Bild zum Thema <strong>${query}</strong>. Klicke auf "In Grok chatten", um eine detaillierte Bildbeschreibung oder visuelle Analyse zu erhalten.</div>
+      `;
+      document.getElementById('modal-grok-summary').innerHTML = `Grok Bildanalyse: Dieses Bild passt sehr gut zum Suchbegriff „${query}“. Die Komposition ist stark und informativ.`;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function renderNews(query) {
+      const view = document.getElementById('news-view');
+      if (!view) return;
+
+      const items = generateNewsItems(query);
+      currentNewsItems = items;
+
+      let html = `<div class="section-header mb-2 pl-0.5">News zu „${query}“</div>`;
+      items.forEach((item, i) => {
+        html += `
+          <div class="flex gap-4 border border-[#dfe1e5] p-3 rounded-xl hover:bg-[#f8f9fa] cursor-pointer" onclick="showNewsArticle(${i})">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 text-xs text-[#70757a]">
+                <span class="font-semibold text-[#1a73e8]">${item.source}</span> 
+                <span>• ${item.time}</span>
+              </div>
+              <div class="font-semibold text-[15px] mt-0.5 leading-tight">${item.title}</div>
+              <div class="text-sm text-[#4d5156] mt-1 line-clamp-2">${item.snippet}</div>
+            </div>
+            <div class="w-24 h-[72px] rounded-md overflow-hidden flex-shrink-0 border">
+              <img src="https://picsum.photos/id/${25 + i}/160/110" class="w-full h-full object-cover">
+            </div>
+          </div>
+        `;
+      });
+      view.innerHTML = html;
+    }
+
+    let currentNewsItems = [];
+    function showNewsArticle(index) {
+      const item = currentNewsItems[index] || generateNewsItems(currentQuery)[index];
+      const modal = document.getElementById('result-modal');
+      document.getElementById('modal-title').textContent = item.title;
+      document.getElementById('modal-url').textContent = `${item.source} • ${item.time}`;
+      document.getElementById('modal-snippet').innerHTML = `${item.snippet}<br><br><span class="text-xs text-[#70757a]">Vollständiger Artikel würde hier stehen.</span>`;
+      document.getElementById('modal-grok-summary').innerHTML = generateGrokAnswer(`Zusammenfassen der Nachricht: ${item.title} zum Thema ${currentQuery}`);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function generateNewsItems(query) {
+      return [
+        { source: 'DER SPIEGEL', time: 'vor 11 Min', title: `${query} – Bahnbrechende Entwicklung`, snippet: 'Neue Erkenntnisse verändern die Sichtweise auf das Thema grundlegend.' },
+        { source: 'Tagesschau', time: 'vor 38 Min', title: `Live-Bericht: ${query} in den Schlagzeilen`, snippet: 'Die neuesten Entwicklungen und Reaktionen aus Politik und Gesellschaft.' },
+        { source: 'Handelsblatt', time: 'vor 2 Std', title: `Wirtschaft: ${query} gewinnt massiv an Bedeutung`, snippet: 'Analysten sehen enormes Potenzial für die kommenden Jahre.' },
+      ];
+    }
+
+    function renderVideos(query) {
+      const view = document.getElementById('videos-view');
+      if (!view) return;
+
+      const vids = generateVideoItems(query);
+
+      let html = `
+        <div style="font-size:22px; font-weight:600; margin-bottom:12px; color:#202124;">Videos für „${query}“</div>
+        <div class="video-grid">
+      `;
+      vids.forEach((v, i) => {
+        const thumbId = 30 + (i % 20);
+        html += `
+          <div class="video-result" onclick="playVideoDemoFromIndex(${i})">
+            <div class="thumb">
+              <img src="https://picsum.photos/id/${thumbId}/320/180" alt="${v.title}">
+              <div class="duration">${v.duration}</div>
+              <div class="play-overlay">▶</div>
+            </div>
+            <div class="meta">
+              <div class="title">${v.title}</div>
+              <div class="channel">${v.channel}</div>
+              <div class="stats">${v.views} Aufrufe • ${v.time}</div>
+            </div>
+          </div>
+        `;
+      });
+      html += '</div>';
+      view.innerHTML = html;
+      window._currentVideos = vids;
+    }
+
+    window.playVideoDemoFromIndex = function(i) {
+      const v = window._currentVideos && window._currentVideos[i];
+      if (v) playVideoDemo(v);
+    }
+
+    function generateVideoItems(query) {
+      const base = query.toLowerCase();
+      return [
+        { title: `${query} – Vollständige Erklärung (deutsch)`, channel: 'Grok TV', views: '1,8M', time: 'vor 1 Tag', duration: '14:22' },
+        { title: `Was ist ${query}? Einfach erklärt`, channel: 'xAI Explains', views: '642K', time: 'vor 4 Std', duration: '6:47' },
+        { title: `${query} 2026 – Die Zukunft`, channel: 'FutureCast', views: '329K', time: 'vor 3 Tagen', duration: '21:05' },
+        { title: `${query} im Alltag – Praktische Tipps`, channel: 'TechDaily', views: '892K', time: 'vor 2 Tagen', duration: '9:14' },
+        { title: `${query} vs. die Konkurrenz – Vergleich`, channel: 'Wissen mit Grok', views: '215K', time: 'vor 5 Std', duration: '18:33' },
+      ];
+    }
+
+    function playVideoDemo(v) {
+      const modal = document.getElementById('result-modal');
+      document.getElementById('modal-title').textContent = v.title;
+      document.getElementById('modal-url').textContent = `${v.channel} • YouTube`;
+      document.getElementById('modal-snippet').innerHTML = `
+        <div style="background:#111; color:white; padding:12px; border-radius:8px; text-align:center;">
+          <div style="background:#222; height:220px; display:flex; align-items:center; justify-content:center; border-radius:4px; margin-bottom:8px;">
+            <div>
+              <div style="font-size:48px; margin-bottom:8px;">▶️</div>
+              <div style="font-size:13px; opacity:0.7;">${v.title}</div>
+            </div>
+          </div>
+          <div style="font-size:12px; opacity:0.6;">Echter Modus würde ein YouTube-Player oder HTML5-Video einbetten</div>
+        </div>
+      `;
+      document.getElementById('modal-grok-summary').innerHTML = `Grok-Empfehlung: Sehr gutes Video. Besonders die Abschnitte ab Minute 3 sind informativ.`;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    let mapLayers = {};
+
+    function renderMaps(query) {
+      const mapsView = document.getElementById('maps-view');
+      if (mapsView) {
+        mapsView.classList.remove('hidden');
+        mapsView.style.display = 'block';
+      }
+
+      if (mapInstance) {
+        mapInstance.remove();
+        mapInstance = null;
+      }
+
+      const mapContainer = document.getElementById('map');
+      mapContainer.innerHTML = '';
+
+      const locations = getMapLocations(query);
+      let centerLat = 52.52, centerLng = 13.405, zoomLevel = 11;
+
+      if (locations.length) {
+        centerLat = locations[0].lat;
+        centerLng = locations[0].lng;
+        zoomLevel = 13;
+      }
+
+      mapInstance = L.map('map').setView([centerLat, centerLng], zoomLevel);
+
+      // Map layer (OSM)
+      const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      });
+
+      // Satellite layer (Esri World Imagery - free)
+      const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles © Esri'
+      });
+
+      mapLayers = { map: osmLayer, sat: satLayer };
+      osmLayer.addTo(mapInstance);
+
+      // Add layer control
+      const layerControl = document.createElement('div');
+      layerControl.style.cssText = 'position:absolute;top:10px;right:10px;background:white;border:1px solid #dadce0;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,0.2);z-index:1000;';
+      layerControl.innerHTML = `
+        <div style="display:flex;">
+          <button id="map-btn" class="map-layer-btn active">Karte</button>
+          <button id="sat-btn" class="map-layer-btn">Satellit</button>
+        </div>
+      `;
+      mapContainer.style.position = 'relative';
+      mapContainer.appendChild(layerControl);
+
+      document.getElementById('map-btn').onclick = () => switchMapLayer('map');
+      document.getElementById('sat-btn').onclick = () => switchMapLayer('sat');
+
+      // Add navigation controls
+      addMapNavigation(mapContainer, query);
+
+      const sidebar = document.getElementById('map-results');
+      sidebar.innerHTML = '<div style="font-size:13px;font-weight:500;margin-bottom:6px;">Ergebnisse</div>';
+
+      locations.forEach(loc => {
+        const marker = L.marker([loc.lat, loc.lng]).addTo(mapInstance);
+        marker.bindPopup(`<strong>${loc.name}</strong><br>${loc.description}`);
+
+        const row = document.createElement('div');
+        row.className = 'px-2.5 py-2 hover:bg-gray-100 rounded text-sm cursor-pointer flex justify-between';
+        row.innerHTML = `
+          <div>
+            <div class="font-medium">${loc.name}</div>
+            <div class="text-[11px] text-[#70757a]">${loc.description}</div>
+          </div>
+        `;
+        row.onclick = () => {
+          mapInstance.flyTo([loc.lat, loc.lng], 15);
+          marker.openPopup();
+        };
+        sidebar.appendChild(row);
+      });
+
+      if (!locations.length) {
+        L.marker([52.52, 13.405]).addTo(mapInstance).bindPopup('Berlin');
+        L.marker([48.14, 11.58]).addTo(mapInstance).bindPopup('München');
+      }
+    }
+
+    function switchMapLayer(type) {
+      if (!mapInstance || !mapLayers.map || !mapLayers.sat) return;
+
+      mapInstance.eachLayer(layer => {
+        if (layer instanceof L.TileLayer) {
+          mapInstance.removeLayer(layer);
+        }
+      });
+
+      if (type === 'map') {
+        mapLayers.map.addTo(mapInstance);
+        document.getElementById('map-btn').classList.add('active');
+        document.getElementById('sat-btn').classList.remove('active');
+      } else {
+        mapLayers.sat.addTo(mapInstance);
+        document.getElementById('sat-btn').classList.add('active');
+        document.getElementById('map-btn').classList.remove('active');
+      }
+    }
+
+    function addMapNavigation(container, query) {
+      const nav = document.createElement('div');
+      nav.style.cssText = 'position:absolute;bottom:10px;left:10px;right:10px;background:white;border:1px solid #dadce0;border-radius:6px;padding:8px 10px;box-shadow:0 1px 3px rgba(0,0,0,0.15);z-index:1000;font-size:12px;';
+      nav.innerHTML = `
+        <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px;">
+          <input id="map-from" placeholder="Von (z.B. Berlin)" value="Berlin" style="flex:1;padding:4px 6px;border:1px solid #dadce0;border-radius:3px;font-size:12px;">
+          <input id="map-to" placeholder="Nach (z.B. München)" value="${query || 'München'}" style="flex:1;padding:4px 6px;border:1px solid #dadce0;border-radius:3px;font-size:12px;">
+          <button id="map-route-btn" style="padding:4px 10px;background:#1a73e8;color:white;border:none;border-radius:3px;font-size:12px;cursor:pointer;">Route</button>
+        </div>
+        <div style="font-size:10px;color:#70757a;">Navigation (Demo) • Klicke auf Karte für neue Marker</div>
+      `;
+      container.appendChild(nav);
+
+      document.getElementById('map-route-btn').onclick = () => {
+        const fromVal = document.getElementById('map-from').value || 'Berlin';
+        const toVal = document.getElementById('map-to').value || 'München';
+
+        // Simple simulation: place two points and draw line
+        const fromLoc = getMapLocations(fromVal)[0] || {lat:52.52, lng:13.405};
+        const toLoc = getMapLocations(toVal)[0] || {lat:48.14, lng:11.58};
+
+        // Clear previous route
+        mapInstance.eachLayer(l => {
+          if (l instanceof L.Polyline && l.options.className === 'route-line') mapInstance.removeLayer(l);
+        });
+
+        L.marker([fromLoc.lat, fromLoc.lng]).addTo(mapInstance).bindPopup('Start: ' + fromVal);
+        L.marker([toLoc.lat, toLoc.lng]).addTo(mapInstance).bindPopup('Ziel: ' + toVal);
+
+        const line = L.polyline([[fromLoc.lat, fromLoc.lng], [toLoc.lat, toLoc.lng]], {
+          color: '#1a73e8',
+          weight: 5,
+          className: 'route-line'
+        }).addTo(mapInstance);
+
+        mapInstance.fitBounds(line.getBounds(), {padding: [30,30]});
+
+        // Fake distance
+        alert(`Route von ${fromVal} nach ${toVal} (Demo)\nEntfernung: ca. ${Math.floor(Math.random()*450 + 120)} km • Dauer: ca. ${Math.floor(Math.random()*4 + 1)} Std`);
+      };
+
+      // Click on map to add custom marker
+      mapInstance.on('click', function(e) {
+        L.marker([e.latlng.lat, e.latlng.lng]).addTo(mapInstance)
+          .bindPopup('Neuer Marker<br>Koordinaten: ' + e.latlng.lat.toFixed(4) + ', ' + e.latlng.lng.toFixed(4))
+          .openPopup();
+      });
+    }
+
+    function getMapLocations(query) {
+      const q = query.toLowerCase();
+      const places = [
+        {name:'Berlin', lat:52.52, lng:13.405, description:'Hauptstadt'},
+        {name:'München', lat:48.137, lng:11.575, description:'Bayern'},
+        {name:'Hamburg', lat:53.55, lng:9.99, description:'Hafen'},
+        {name:'Köln', lat:50.938, lng:6.96, description:'Dom'},
+        {name:'Frankfurt', lat:50.11, lng:8.68, description:'Finanz'},
+        {name:'Paris', lat:48.857, lng:2.352, description:'Frankreich'},
+        {name:'Wien', lat:48.208, lng:16.373, description:'Österreich'},
+        {name:'Zürich', lat:47.376, lng:8.541, description:'Schweiz'},
+      ];
+      return places.filter(p => 
+        p.name.toLowerCase().includes(q) || 
+        q.includes(p.name.toLowerCase().slice(0, 3)) ||
+        (q.includes('deutsch') && p.name === 'Berlin')
+      );
+    }
+
+    function simulateStreetView() {
+      if (mapInstance) mapInstance.zoomIn(2);
+      const msg = document.createElement('div');
+      msg.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 bg-black text-white px-4 py-2 rounded-full text-sm shadow';
+      msg.textContent = 'Street View Demo aktiviert (Zoom + Interaktion)';
+      document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 2200);
+    }
+
+    // Enhanced result renderer with more Google realism (date, etc.)
+    function renderResultsList(results) {
+      const container = document.getElementById('results-list');
+      container.innerHTML = '';
+
+      results.forEach((result, index) => {
+        const el = document.createElement('div');
+        el.className = `mock-result group cursor-pointer`;
+        
+        const date = result.date || (Math.random() > 0.6 ? 'vor 2 Tagen' : 'vor 3 Wochen');
+        
+        el.innerHTML = `
+          <div>
+            <div class="result-url flex items-center gap-x-2 text-sm mb-px">
+              <span class="truncate max-w-[520px]">${result.url}</span>
+              <span class="text-[#70757a] text-xs">›</span>
+            </div>
+            
+            <a class="result-title block group-hover:underline" onclick="showResultModal(${index})">
+              ${result.title}
+            </a>
+            
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-[#70757a]">${date}</span>
+            </div>
+            
+            <div class="result-snippet mt-0.5">
+              ${result.snippet}
+            </div>
+            
+            <div class="mt-1 flex gap-1">
+              <span class="text-[11px] px-1.5 py-px bg-[#f1f3f4] text-[#5f6368] rounded">${getSourceLabel(result.source)}</span>
+            </div>
+          </div>
+        `;
+        
+        container.appendChild(el);
+      });
+    }
+
+    // Make generateMockResults richer
+    function generateMockResults(query) {
+      const q = query.toLowerCase();
+      const words = query.split(/\s+/).filter(w => w.length > 2);
+      let results = [];
+
+      // More realistic and varied results
+      results.push({
+        title: `${query} – Wikipedia`,
+        url: `https://de.wikipedia.org/wiki/${encodeURIComponent(query.replace(/\s+/g, '_'))}`,
+        snippet: `${query} bezeichnet ein Konzept bzw. eine Technologie, die in vielen Bereichen Anwendung findet. Die Wikipedia bietet einen guten Überblick über Definition, Geschichte und aktuelle Entwicklungen.`,
+        source: 'wikipedia',
+        date: 'vor 1 Woche'
+      });
+
+      results.push({
+        title: `${query} – Aktuelle Entwicklungen und Analysen`,
+        url: `https://www.nytimes.com/search?query=${encodeURIComponent(query)}`,
+        snippet: `Neue Studien und Berichte zeigen, dass ${query.toLowerCase()} eine immer wichtigere Rolle spielt. Experten diskutieren Chancen und Risiken.`,
+        source: 'news',
+        date: 'vor 3 Tagen'
+      });
+
+      results.push({
+        title: `${query} auf X (ehemals Twitter)`,
+        url: `https://x.com/search?q=${encodeURIComponent(query)}&src=typed_query`,
+        snippet: `Aktuelle Diskussionen und Meinungen von Experten und Nutzern. Grok wird hier oft zitiert, wenn es um aktuelle Themen geht.`,
+        source: 'x'
+      });
+
+      // Dynamic ones
+      if (q.includes('grok') || q.includes('xai')) {
+        results.push({ title: 'Grok • Offizielle xAI Seite', url: 'https://x.ai/grok', snippet: 'Erlebe Grok direkt auf der offiziellen Seite von xAI. Kostenlos verfügbar mit X Premium.', source: 'official' });
+      } else {
+        results.push({
+          title: `Offizielle Dokumentation und Ressourcen: ${query}`,
+          url: `https://developer.example.com/docs?q=${encodeURIComponent(query)}`,
+          snippet: `Technische Dokumentation, Beispiele und API-Referenz. Ideal, wenn du tiefer einsteigen möchtest.`,
+          source: 'official'
+        });
+      }
+
+      results.push({
+        title: `${query} – Community Diskussion (Reddit)`,
+        url: `https://www.reddit.com/search?q=${encodeURIComponent(query)}`,
+        snippet: `Viele Nutzer teilen ihre Erfahrungen und Erklärungen. Sehr hilfreich für praktische Tipps und aktuelle Meinungen.`,
+        source: 'reddit'
+      });
+
+      results.push({
+        title: `${query} einfach erklärt (YouTube)`,
+        url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
+        snippet: `Beliebtes Erklärvideo mit über 2,8 Mio. Aufrufen. Verständlich aufbereitet mit Animationen und Beispielen.`,
+        source: 'video',
+        date: 'vor 1 Monat'
+      });
+
+      return results.sort(() => Math.random() - 0.5).slice(0, 8);
+    }
+
+    function getSourceLabel(source) {
+      const labels = {
+        wikipedia: 'Wikipedia',
+        news: 'Nachrichten',
+        x: 'X',
+        official: 'Offiziell',
+        reddit: 'Reddit',
+        blog: 'Blog',
+        video: 'YouTube'
+      };
+      return labels[source] || 'Web';
+    }
+
+    function toggleLiveGrok() {
+      if (!useLiveGrok) {
+        if (!xaiApiKey) {
+          const key = prompt('Gib deinen xAI API Key ein (wird nur lokal gespeichert):', '');
+          if (!key) return;
+          xaiApiKey = key.trim();
+          localStorage.setItem('xai_api_key', xaiApiKey);
+        }
+        useLiveGrok = true;
+        document.getElementById('live-grok-label').innerHTML = 'Live aktiv ✓';
+        document.getElementById('live-grok-btn').classList.add('!border-green-500', '!text-green-700');
+      } else {
+        useLiveGrok = false;
+        document.getElementById('live-grok-label').innerHTML = 'Live Grok';
+        document.getElementById('live-grok-btn').classList.remove('!border-green-500', '!text-green-700');
+      }
+
+      // Re-render current answer if we are on results page
+      if (!document.getElementById('results-page').classList.contains('hidden') && currentQuery) {
+        renderGrokAnswer(currentQuery);
+      }
+    }
+
+    function init() {
+      initTailwind();
+      setupKeyboard();
+      setupTabs();
+      setupQuickNav();
+      
+      // Restore live mode if key already saved
+      if (xaiApiKey) {
+        useLiveGrok = true;
+      }
+      
+      // Make sure results page is hidden at start
+      document.getElementById('results-page').classList.add('hidden');
+      
+      // Hide autocomplete containers initially
+      const h = document.getElementById('home-suggestions');
+      const r = document.getElementById('results-suggestions');
+      if (h) h.classList.add('hidden');
+      if (r) r.classList.add('hidden');
+      
+      // Demo tip
+      console.log('%c[Grok Search] Vollständig Google-ähnlich: Autocomplete, Voice Search (Mikrofon), "Auf gut Glück", Tools/Filter, People Also Ask, Related Searches, Knowledge Panel, Bilder-Tab.', 'color:#666');
+    }
+
+    // Boot
+    window.onload = init;
+  </script>
+</body>
+</html>
