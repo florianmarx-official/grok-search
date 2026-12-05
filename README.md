@@ -109,12 +109,3 @@ Perfekt als Demo, Prototyp, Portfolio-Projekt oder Ausgangspunkt für eine echte
 Frei verwendbar. Viel Spaß beim Stöbern und Experimentieren!
 
 Erstellt mit ❤️ und Grok.
-
-
----
-## Hinweis zum GitHub-Backup (2026-12-05)
-
-Privates Backup der Quelltexte von Florian Marx. Quelle: PC: C:\Users\flori\grok-search.
-
-Nicht enthalten (Secrets/Binärdateien): –.
-Die Werte wurden entfernt oder durch `REDACTED` ersetzt; bitte vor dem Einsatz aus der lokalen Konfiguration ergänzen (siehe `.env.example`/`config.example`, falls vorhanden).
